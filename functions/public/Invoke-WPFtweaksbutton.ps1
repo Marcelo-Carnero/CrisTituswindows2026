@@ -12,6 +12,7 @@ function Invoke-WPFtweaksbutton {
     return
   }
 
+  $sync.ProcessRunning = $true
   $Tweaks = $sync.selectedTweaks
   $dnsProvider = $sync["WPFchangedns"].text
   $restorePointTweak = "WPFTweaksRestorePoint"
@@ -20,9 +21,8 @@ function Invoke-WPFtweaksbutton {
   $totalSteps = [Math]::Max($Tweaks.Count, 1)
   $completedSteps = 0
 
-  if ($tweaks.count -eq 0 -and $dnsProvider -eq "Default") {
-    $msg = "Please check the tweaks you wish to perform."
-    [System.Windows.MessageBox]::Show($msg, "Winutil", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning)
+  if (($Tweaks.Count -eq 0) -and (-not $dnsProvider)) {
+    $sync.ProcessRunning = $false
     return
   }
 
@@ -40,16 +40,6 @@ function Invoke-WPFtweaksbutton {
     Set-WinUtilProgressBar -Label "Creating restore point" -Percent 0
     Invoke-WinUtilTweaks $restorePointTweak
     $completedSteps = 1
-
-    if ($tweaksToRun.Count -eq 0 -and $dnsProvider -eq "Default") {
-      Set-WinUtilProgressBar -Label "Tweaks finished" -Percent 100
-      $sync.ProcessRunning = $false
-      Invoke-WPFUIThread -ScriptBlock { Set-WinUtilTaskbaritem -state "None" -overlay "checkmark" }
-      Write-Host "================================="
-      Write-Host "--     Tweaks are Finished    ---"
-      Write-Host "================================="
-      return
-    }
   }
 
   # The leading "," in the ParameterList is necessary because we only provide one argument and powershell cannot be convinced that we want a nested loop with only one argument otherwise
@@ -67,7 +57,9 @@ function Invoke-WPFtweaksbutton {
       }
     }
 
-    Set-WinUtilDNS -DNSProvider $dnsProvider
+    if (-not [string]::IsNullOrWhiteSpace($dnsProvider)) {
+        Set-WinUtilDNS -DNSProvider $dnsProvider
+    }
 
     for ($i = 0; $i -lt $tweaks.Count; $i++) {
       Set-WinUtilProgressBar -Label "Applying $($tweaks[$i])" -Percent ($completedSteps / $totalSteps * 100)
